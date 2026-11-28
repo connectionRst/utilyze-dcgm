@@ -16,9 +16,15 @@ void* state_create(int device_index, const char* metrics_csv,
     s->cfg.publishWarmupRotations = ReadEnvInt("UTLZ_PERF_PUBLISH_WARMUP_ROTATIONS", 1, 0, 128);
 
     const char* backend = GetEnv("UTLZ_BACKEND");
-    if (backend && *backend && !EqualsIgnoreCase(backend, "perfworks")) {
-        SetError(s, std::string("unsupported backend '") + backend + "' (this build supports only 'perfworks')");
-        return s;
+    if (backend && *backend) {
+        if (EqualsIgnoreCase(backend, "perfworks")) s->cfg.backend = "perfworks";
+        else if (EqualsIgnoreCase(backend, "dcgm")) s->cfg.backend = "dcgm";
+        else if (EqualsIgnoreCase(backend, "auto")) s->cfg.backend = "auto";
+        else {
+            SetError(s, std::string("unsupported backend '") + backend +
+                       "' (supported: auto, perfworks, dcgm)");
+            return s;
+        }
     }
 
     if (!metrics_csv || !*metrics_csv) {

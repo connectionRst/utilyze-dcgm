@@ -41,6 +41,10 @@ struct Config {
     int startPass = 0;
     bool debug = false;
 
+    // "auto": PerfWorks when supported, DCGM fallback otherwise.
+    // "perfworks" / "dcgm": force the given backend.
+    std::string backend = "auto";
+
     int triggersPerPass = 2;
     int triggerSpacingMs = 120;
     int publishWarmupRotations = 1;
@@ -96,6 +100,8 @@ struct State {
 
     bool initialized = false;
     bool globalInitAcquired = false;
+    bool dcgmMode = false;
+    void* dcgmBackend = nullptr;
     std::mutex errorMutex;
     std::string lastError;
 
@@ -118,6 +124,22 @@ int ReadEnvInt(const char* name, int fallback, int minVal, int maxVal);
 bool EqualsIgnoreCase(const char* a, const char* b);
 bool Setup(State* s);
 void Cleanup(State* s);
+
+// Publishes a full metric-means record (aligned to perf.globalMetricNames, NaN for
+// absent metrics) into the per-device ring. Shared by the PerfWorks and DCGM backends.
+void EmitMetricSnapshot(State* s,
+                        const std::vector<double>& metricMeans,
+                        uint64_t pmSamples,
+                        int groupId,
+                        int groupCount);
+
+// Global init/release refcounting shared by all backends (see sampler_engine.cpp).
+void GlobalRelease();
+
+// DCGM fallback backend for GPUs where the CUPTI/PerfWorks periodic sampler is
+// not supported (e.g. Volta/sm_70 datacenter GPUs). See sampler_dcgm.cpp.
+bool DcgmSetup(State* s);
+void DcgmCleanup(State* s);
 
 void* state_create(int device_index, const char* metrics_csv,
                    int interval_ms, int start_pass);

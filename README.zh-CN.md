@@ -12,7 +12,7 @@ Utilyze 由 [Systalyze](https://systalyze.com) 开发。
 ## 环境要求
 
 - Linux amd64（arm64实验性支持）
-- NVIDIA Ampere 及更新版本的GPU（A100、H100、H200、B200、RTX 3000 系列或者更新）
+- NVIDIA Ampere 及更新版本的GPU（A100、H100、H200、B200、RTX 3000 系列或者更新）；Volta 数据中心卡（V100）通过 DCGM fallback 支持，指标覆盖较少（见下文）
 - CUDA Toolkit 11.0+
 - `sudo` 或 `CAP_SYS_ADMIN`，或者跑在特权容器(privileged container)里
 
@@ -61,6 +61,17 @@ sudo reboot
 完成后，utlz 就可以不加 sudo 直接运行。
 
 如果 utlz 启动时提示缺少相关 capability，你也可以通过设置 UTLZ_DISABLE_PROFILING_WARNING=1 来关闭这条警告。
+
+## Volta / sm_70 显卡（DCGM fallback）
+
+NVIDIA 的周期性 GPU metrics 采样器（Ampere 及更新架构走的路径）不支持 Volta，所以在数据中心 Volta 卡上 utlz 会自动回退到 DCGM 的 profiling 指标。除了和原本路径一样的 `sudo`/`CAP_SYS_ADMIN` 要求，还需要宿主机装了 `libdcgm`（`datacenter-gpu-manager`），并且行为有几点差异：
+
+- 指标更少：tensor、FP32、SM active、DRAM throughput 有 DCGM 对应项；ALU、LSU、issue、L1TEX 会一直是 `N/A`。因此 Compute SOL 变成 `max(tensor, FP32)`，Memory SOL 只有 DRAM。
+- 刷新更粗：一次只能 watch 一个 profiling metric group，采样器会轮转，所以每个指标大约每轮（~2 s）更新一次，而不是每个 interval 都更新。
+- 独占访问：DCGM profiling 会独占 GPU 性能计数器，不能和 Nsight 工具同时跑在同一张卡上。
+- 不覆盖消费级显卡（DCGM profiling 只支持数据中心卡）；这些卡仍然显示 `N/A`。
+
+可以用 `UTLZ_BACKEND=auto|perfworks|dcgm` 强制指定后端（默认 `auto`），用 `UTLZ_DCGM_LIB=/path/to/libdcgm.so.3` 指定非标准路径的库。
 
 ## 参数选项
 

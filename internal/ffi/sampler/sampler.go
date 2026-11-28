@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/systalyze/utilyze/internal/ffi/dcgm"
 )
 
 var (
@@ -48,6 +50,11 @@ func Init(deviceIds []int, metrics []string, interval time.Duration) (*Sampler, 
 	if sha256sum, err := load(); err != nil {
 		return nil, fmt.Errorf("failed to load native module (sha256: %s): %w", sha256sum, err)
 	}
+
+	// Best-effort: export the located libdcgm path (UTLZ_DCGM_LIB) so the native
+	// DCGM fallback can dlopen it by full path even when glibc is in
+	// secure-execution mode (file capabilities set on the binary).
+	_ = dcgm.EnsureLocated()
 
 	ids := make([]int32, len(deviceIds))
 	for i, id := range deviceIds {
