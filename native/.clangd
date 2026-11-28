@@ -1,0 +1,16 @@
+# Local LSP config for the native sampler sources.
+#
+# The Makefile passes these include paths at build time, but the local language
+# server does not see them, so it reports the vendored DCGM / NvPerf types as
+# unknown. Add them here so local navigation and diagnostics resolve.
+#
+# Note: <cuda.h> still requires a local CUDA toolkit install; on machines
+# without CUDA the native sources will report cuda.h as not found, which is an
+# environment limitation, not a code error. The authoritative build happens on a
+# host with CUDA (see the Makefile's CUDA_VERSION variable).
+CompileFlags:
+  Add:
+    - -Ithird_party/dcgm/include
+    - -Ithird_party/nsight-perf-sdk/redist/include
+    - -Ithird_party/nsight-perf-sdk/redist/NvPerfUtility/include
+    - -Iinclude

@@ -13,7 +13,8 @@ import (
 var ErrNotLocated = errors.New("libdcgm not found; install 'datacenter-gpu-manager' or set LD_LIBRARY_PATH / UTLZ_DCGM_LIB")
 
 var (
-	libNames   = []string{"libdcgm.so.3", "libdcgm.so"}
+	// DCGM 3.x ships libdcgm.so.3, DCGM 4.x ships libdcgm.so.4. Newest first.
+	libNames   = []string{"libdcgm.so.4", "libdcgm.so.3", "libdcgm.so"}
 	searchDirs = []string{
 		"/usr/lib/x86_64-linux-gnu",
 		"/usr/lib64",
