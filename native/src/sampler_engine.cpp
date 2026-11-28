@@ -77,7 +77,7 @@ static bool GlobalInit(State* s) {
     return true;
 }
 
-static void GlobalRelease() {
+void GlobalRelease() {
     std::lock_guard<std::mutex> lock(s_globalInitMutex);
     if (s_globalInitRefCount > 0) s_globalInitRefCount--;
 }
@@ -286,11 +286,11 @@ static bool StopFullRotationPass(State* s) {
     return true;
 }
 
-static void EmitMetricSnapshot(State* s,
-                               const std::vector<double>& metricMeans,
-                               uint64_t pmSamples,
-                               int groupId,
-                               int groupCount) {
+void EmitMetricSnapshot(State* s,
+                        const std::vector<double>& metricMeans,
+                        uint64_t pmSamples,
+                        int groupId,
+                        int groupCount) {
     WindowRecord rec;
     rec.pmSamples = pmSamples;
     rec.groupId = groupId;
@@ -561,6 +561,25 @@ bool Setup(State* s) {
     }
     (void)dev;
 
+    // Probe whether the PerfWorks periodic sampler supports this GPU. Volta/sm_70
+    // datacenter GPUs are not supported there; DCGM DCP profiling is the fallback.
+    bool perfworksSupported = false;
+    {
+        NVPW_GPU_PeriodicSampler_IsGpuSupported_Params isp{};
+        isp.structSize = NVPW_GPU_PeriodicSampler_IsGpuSupported_Params_STRUCT_SIZE;
+        isp.deviceIndex = (size_t)s->cfg.deviceIndex;
+        perfworksSupported =
+            NVPW_GPU_PeriodicSampler_IsGpuSupported(&isp) == NVPA_STATUS_SUCCESS && isp.isSupported != 0;
+    }
+
+    if (s->cfg.backend == "dcgm" || (s->cfg.backend == "auto" && !perfworksSupported)) {
+        if (s->cfg.backend == "auto" && !perfworksSupported) {
+            Logf(s, "PerfWorks periodic sampler unsupported for device %d; trying DCGM fallback",
+                 s->cfg.deviceIndex);
+        }
+        return DcgmSetup(s);
+    }
+
     if (!s->perf.sampler.Initialize((size_t)s->cfg.deviceIndex)) {
         SetError(s, "GpuPeriodicSampler::Initialize failed for device " + std::to_string(s->cfg.deviceIndex));
         return false;
@@ -595,6 +614,11 @@ bool Setup(State* s) {
 
 void Cleanup(State* s) {
     if (!s) return;
+
+    if (s->dcgmMode) {
+        DcgmCleanup(s);
+        return;
+    }
 
     s->stopWorker.store(true, std::memory_order_relaxed);
     if (s->workerStarted && s->worker.joinable()) {

@@ -42,10 +42,12 @@ NATIVE_SRC = native/src
 NVPW_REDIST = native/third_party/nsight-perf-sdk/redist
 NVPW_INCLUDE = $(NVPW_REDIST)/include
 NVPW_UTIL_INCLUDE = $(NVPW_REDIST)/NvPerfUtility/include
+DCGM_INCLUDE = native/third_party/dcgm/include
 
 SOURCES = \
 	$(NATIVE_SRC)/sampler_common.cpp \
 	$(NATIVE_SRC)/sampler_engine.cpp \
+	$(NATIVE_SRC)/sampler_dcgm.cpp \
 	$(NATIVE_SRC)/sampler_state.cpp \
 	$(NATIVE_SRC)/sampler_multi.cpp \
 	$(NATIVE_SRC)/sampler_api.cpp
@@ -69,7 +71,7 @@ SMOKE_TEST_BIN = $(TEST_NATIVE_BIN_DIR)/smoke_utlz_sampler
 FULL_SMOKE_TEST_BIN = $(TEST_NATIVE_BIN_DIR)/smoke_utlz_sampler_full_rotation
 FULL_SMOKE_BURN_BIN = $(TEST_NATIVE_BIN_DIR)/cuda_burn
 
-INCLUDES = -I$(NVPW_INCLUDE) -I$(NVPW_UTIL_INCLUDE) -I$(CUDA_INCLUDE) -I$(NATIVE_INCLUDE)
+INCLUDES = -I$(NVPW_INCLUDE) -I$(NVPW_UTIL_INCLUDE) -I$(DCGM_INCLUDE) -I$(CUDA_INCLUDE) -I$(NATIVE_INCLUDE)
 LIBS = -L$(CUDA_LIB) -L$(CUDA_CUPTI_LIB) -L$(CUDA_LIB)/stubs -lnvperf_host -lnvperf_target -lcuda -ldl -lpthread
 
 .PHONY: all clean check-native-platform native test-native-unit test-native-smoke test-native-smoke-full dist-tarball dist-tarball-docker utlz

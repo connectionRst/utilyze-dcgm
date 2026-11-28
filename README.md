@@ -15,7 +15,7 @@ Utilyze is created by [Systalyze](https://systalyze.com).
 ## Requirements
 
 - Linux amd64 (arm64 support coming soon)
-- NVIDIA Ampere or newer GPU (A100, H100, H200, B200, RTX 3000+)
+- NVIDIA Ampere or newer GPU (A100, H100, H200, B200, RTX 3000+). Volta datacenter GPUs (V100) are supported through a DCGM fallback with reduced metric coverage (see [Volta / sm_70 GPUs](#volta--sm_70-gpus-dcgm-fallback))
 - CUDA Toolkit 11.0+
 - `sudo` or `CAP_SYS_ADMIN` (see below), or privileged container
 
@@ -82,6 +82,17 @@ sudo reboot
 ```
 
 After this, `utlz` can run without sudo. If `utlz` warns about missing capabilities, you can disable the warning via `UTLZ_DISABLE_PROFILING_WARNING=1` (see Options).
+
+### Volta / sm_70 GPUs (DCGM fallback)
+
+NVIDIA's periodic GPU metrics sampler (used on Ampere and newer) does not support Volta, so on datacenter Volta GPUs `utlz` automatically falls back to DCGM's profiling metrics. This needs `libdcgm` on the host (`datacenter-gpu-manager`) in addition to the same `sudo`/`CAP_SYS_ADMIN` requirement as the normal path, and behaves differently:
+
+- Fewer metrics: tensor, FP32, SM active and DRAM throughput have DCGM equivalents; ALU, LSU, issue and L1TEX stay `N/A`. Compute SOL is therefore `max(tensor, FP32)` and Memory SOL is DRAM only.
+- Coarser refresh: one profiling metric group can be watched at a time, so the sampler rotates and each metric updates once per full pass (~2 s) instead of every interval.
+- Exclusive access: DCGM profiling locks the GPU's performance counters, so it cannot run together with Nsight tools on the same GPU.
+- Consumer GPUs are not covered (DCGM profiling is datacenter-only); they keep reporting `N/A`.
+
+Force a backend with `UTLZ_BACKEND=auto|perfworks|dcgm` (default `auto`), and point at a non-standard library location with `UTLZ_DCGM_LIB=/path/to/libdcgm.so.3`.
 
 ### Options
 
