@@ -57,6 +57,8 @@ type model struct {
 	bandwidthChart  *tschart.Model
 	nvlinkLastValue float64
 	pcieLastValue   float64
+	pcieValid       bool
+	nvlinkValid     bool
 
 	paused        bool
 	pausedAt      time.Time

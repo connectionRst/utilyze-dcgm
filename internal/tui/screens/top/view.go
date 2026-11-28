@@ -310,14 +310,21 @@ func (m model) solChartHeaderView(deviceIdx, prefixWidth, width int, twoLine boo
 	)
 }
 
+func (m model) bandwidthValueLabel(valid bool, value float64) string {
+	if !valid {
+		return "N/A"
+	}
+	return format.SI(value, bytesSIWidth) + "B/s"
+}
+
 func (m model) bandwidthChartHeaderView() string {
 	return m.headerBar(m.width,
 		lipgloss.JoinHorizontal(lipgloss.Top,
 			m.styles.HeaderBold.Render(" Bandwidth  "),
 			m.styles.PCIe.Inherit(m.styles.Header).Render("■"),
-			m.styles.HeaderLabel.Render(fmt.Sprintf(" PCIe %sB/s  ", format.SI(m.pcieLastValue, bytesSIWidth))),
+			m.styles.HeaderLabel.Render(fmt.Sprintf(" PCIe %s  ", m.bandwidthValueLabel(m.pcieValid, m.pcieLastValue))),
 			m.styles.NVLink.Inherit(m.styles.Header).Render("■"),
-			m.styles.HeaderLabel.Render(fmt.Sprintf(" NVLink %sB/s", format.SI(m.nvlinkLastValue, bytesSIWidth))),
+			m.styles.HeaderLabel.Render(fmt.Sprintf(" NVLink %s", m.bandwidthValueLabel(m.nvlinkValid, m.nvlinkLastValue))),
 		))
 }
 

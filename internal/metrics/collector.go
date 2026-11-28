@@ -60,8 +60,10 @@ type SOLSnapshot struct {
 type BandwidthSnapshot struct {
 	PCIeTxBps   float64
 	PCIeRxBps   float64
+	PCIeValid   bool
 	NVLinkTxBps float64
 	NVLinkRxBps float64
+	NVLinkValid bool
 	Valid       bool
 }
 
@@ -126,18 +128,26 @@ func (c *Collector) Start(ctx context.Context, metrics chan MetricsSnapshot) {
 					hasData = true
 				}
 
+				// PCIe and NVLink bandwidth are independent: a device may report PCIe
+				// throughput without any NVLink links (e.g. RTX 3090), and vice versa.
+				// Each is copied only when present so the UI can show N/A for the
+				// unavailable one.
 				bandwidthSnapshot, err := c.nv.PollBandwidth(deviceID, pollTime)
-				if err == nil &&
-					bandwidthSnapshot.PCIeTxBps != nil &&
-					bandwidthSnapshot.PCIeRxBps != nil &&
-					bandwidthSnapshot.NVLinkTxBps != nil &&
-					bandwidthSnapshot.NVLinkRxBps != nil {
-					gpu.Bandwidth.PCIeTxBps = *bandwidthSnapshot.PCIeTxBps
-					gpu.Bandwidth.PCIeRxBps = *bandwidthSnapshot.PCIeRxBps
-					gpu.Bandwidth.NVLinkTxBps = *bandwidthSnapshot.NVLinkTxBps
-					gpu.Bandwidth.NVLinkRxBps = *bandwidthSnapshot.NVLinkRxBps
-					gpu.Bandwidth.Valid = true
-					hasData = true
+				if err == nil {
+					if bandwidthSnapshot.PCIeTxBps != nil && bandwidthSnapshot.PCIeRxBps != nil {
+						gpu.Bandwidth.PCIeTxBps = *bandwidthSnapshot.PCIeTxBps
+						gpu.Bandwidth.PCIeRxBps = *bandwidthSnapshot.PCIeRxBps
+						gpu.Bandwidth.PCIeValid = true
+					}
+					if bandwidthSnapshot.NVLinkTxBps != nil && bandwidthSnapshot.NVLinkRxBps != nil {
+						gpu.Bandwidth.NVLinkTxBps = *bandwidthSnapshot.NVLinkTxBps
+						gpu.Bandwidth.NVLinkRxBps = *bandwidthSnapshot.NVLinkRxBps
+						gpu.Bandwidth.NVLinkValid = true
+					}
+					if gpu.Bandwidth.PCIeValid || gpu.Bandwidth.NVLinkValid {
+						gpu.Bandwidth.Valid = true
+						hasData = true
+					}
 				}
 
 				if hasData {

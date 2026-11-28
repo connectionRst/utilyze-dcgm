@@ -102,6 +102,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var pcieBytesPerSecond float64
 		var nvlinkBytesPerSecond float64
 		hasBandwidth := false
+		hasPCIe := false
+		hasNVLink := false
 
 		for _, gpu := range typedMsg.GPUs {
 			chartIdx, ok := m.deviceIndexMap[gpu.DeviceID]
@@ -132,8 +134,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.grActiveLastValues[chartIdx] = newPercentValue(gpu.NVMLUtilization.UtilPct)
 			}
 			if gpu.Bandwidth.Valid {
-				pcieBytesPerSecond += gpu.Bandwidth.PCIeTxBps + gpu.Bandwidth.PCIeRxBps
-				nvlinkBytesPerSecond += gpu.Bandwidth.NVLinkTxBps + gpu.Bandwidth.NVLinkRxBps
+				if gpu.Bandwidth.PCIeValid {
+					pcieBytesPerSecond += gpu.Bandwidth.PCIeTxBps + gpu.Bandwidth.PCIeRxBps
+					hasPCIe = true
+				}
+				if gpu.Bandwidth.NVLinkValid {
+					nvlinkBytesPerSecond += gpu.Bandwidth.NVLinkTxBps + gpu.Bandwidth.NVLinkRxBps
+					hasNVLink = true
+				}
 				hasBandwidth = true
 			}
 		}
@@ -143,6 +151,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.bandwidthChart.Push(nvlinkSeries, typedMsg.Timestamp, nvlinkBytesPerSecond)
 			m.pcieLastValue = pcieBytesPerSecond
 			m.nvlinkLastValue = nvlinkBytesPerSecond
+			m.pcieValid = hasPCIe
+			m.nvlinkValid = hasNVLink
 		}
 		return m, nil
 	case RooflineCeilingMsg:
