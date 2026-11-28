@@ -189,16 +189,22 @@ DcgmShared* AcquireDcgmShared(State* s) {
     // name (works when not in glibc secure-execution mode). Note: DCGM's
     // profiling module is loaded relative to libdcgm's own directory ($ORIGIN),
     // so a full-path dlopen is fine.
+    // DCGM 3.x ships libdcgm.so.3, DCGM 4.x ships libdcgm.so.4. Try the newest
+    // soname first in each directory, then the unversioned name, then the bare
+    // names via the ld.so cache.
+    static const char* kDcgmLibNames[] = {"libdcgm.so.4", "libdcgm.so.3", "libdcgm.so"};
     std::vector<std::string> candidates;
     if (const char* explicitPath = std::getenv("UTLZ_DCGM_LIB")) {
         if (*explicitPath) candidates.push_back(explicitPath);
     }
     for (const auto& d : DcgmLibDirs()) {
-        candidates.push_back(d + "/libdcgm.so.3");
-        candidates.push_back(d + "/libdcgm.so");
+        for (const char* name : kDcgmLibNames) {
+            candidates.push_back(d + "/" + name);
+        }
     }
-    candidates.push_back("libdcgm.so.3");
-    candidates.push_back("libdcgm.so");
+    for (const char* name : kDcgmLibNames) {
+        candidates.push_back(name);
+    }
     std::string lastErr;
     for (const auto& c : candidates) {
         shared->lib = dlopen(c.c_str(), RTLD_NOW | RTLD_GLOBAL);

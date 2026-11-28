@@ -165,7 +165,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case ErrorMsg:
 		m.err = typedMsg.Error
-		return m, nil
+		// Redraw so the error banner is actually shown; without a command the
+		// screen stays frozen on the last frame (the "Initializing..." spinner).
+		return m, m.beginDraw()
 	default:
 		if !m.initialized {
 			var cmd tea.Cmd
