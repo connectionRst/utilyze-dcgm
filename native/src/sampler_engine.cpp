@@ -197,21 +197,23 @@ static bool BeginSessionFullRotation(State* s) {
         NVPW_GPU_PERIODIC_SAMPLER_TRIGGER_SOURCE_CPU_SYSCALL,
     };
 
+    // Query keep-latest support up front instead of burning a failing
+    // BeginSession attempt (the SDK wrapper logs an NVPERF|ERR line for it).
+    // The query returns false both when the mode is unsupported and when the
+    // query itself fails; KEEP_OLDEST is safe in either case.
+    const NVPW_GPU_PeriodicSampler_RecordBuffer_AppendMode appendMode =
+        GpuPeriodicSamplerIsKeepLatestModeSupported(s->cfg.deviceIndex)
+            ? NVPW_GPU_PERIODIC_SAMPLER_RECORD_BUFFER_APPEND_MODE_KEEP_LATEST
+            : NVPW_GPU_PERIODIC_SAMPLER_RECORD_BUFFER_APPEND_MODE_KEEP_OLDEST;
+
     if (!s->perf.sampler.BeginSession(
             s->perf.recordBufferSize,
             1,
             triggers,
             /*samplingInterval=*/0,
-            NVPW_GPU_PERIODIC_SAMPLER_RECORD_BUFFER_APPEND_MODE_KEEP_LATEST)) {
-        if (!s->perf.sampler.BeginSession(
-                s->perf.recordBufferSize,
-                1,
-                triggers,
-                /*samplingInterval=*/0,
-                NVPW_GPU_PERIODIC_SAMPLER_RECORD_BUFFER_APPEND_MODE_KEEP_OLDEST)) {
-            SetError(s, "GpuPeriodicSampler::BeginSession failed for full rotation mode");
-            return false;
-        }
+            appendMode)) {
+        SetError(s, "GpuPeriodicSampler::BeginSession failed for full rotation mode");
+        return false;
     }
 
     s->perf.inSession = true;
